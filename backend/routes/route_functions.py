@@ -1,5 +1,5 @@
 from location import locate, get_matching_node
-from database.djikstra import find_routes
+from database.dijkstra import find_routes
 from routes.routes import Routes
 from routes.delay_model import predict_delay
 def get_max_values(all_routes):

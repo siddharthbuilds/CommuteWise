@@ -27,5 +27,3 @@ for station in rail_nodes:
 
 for stop in bus_nodes:
     node_mode[stop] = "bus"
-node_mode["THIRNEERMALAI"] = "bus"
-node_mode["Vadanemili"] = "bus"

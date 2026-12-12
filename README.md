@@ -138,7 +138,7 @@ CommuteWise/
 │   │   └── random_reg_model.pkl
 │   │
 │   └── database/
-│       ├── djikstra.py
+│       ├── dijkstra.py
 │       ├── graph_finder.py
 │       ├── node_finder.py
 │       ├── master_dict.py

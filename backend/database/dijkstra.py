@@ -295,7 +295,7 @@ def find_routes(
         source_candidates = nearest_nodes(
             source_lat,
             source_lon,
-            all_coords,
+            routable_coords,
             k=5
         )
 
@@ -305,7 +305,7 @@ def find_routes(
         destination_candidates = nearest_nodes(
             dest_lat,
             dest_lon,
-            all_coords,
+            routable_coords,
             k=5
         )
 
@@ -352,11 +352,12 @@ def find_routes(
 
     return all_routes[:10]
 
-graph["THIRNEERMALAI"] = []
-graph["Vadanemili"] = []
 weighted_graph = build_weighted_graph(graph, all_coords, node_mode)
 weighted_graph = add_transfer_edges(weighted_graph, all_coords, node_mode)
 
 
 
 
+
+# Only stops that are part of the transit graph can start or end a route.
+routable_coords = {node: all_coords[node] for node in weighted_graph}
