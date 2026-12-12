@@ -51,7 +51,6 @@ function showRouteDetail(idx) {
   const modeColor = { metro: '#1565c0', rail: '#f9a825', bus: '#2d7a3a', walk: '#7b1fa2', auto: '#ef6c00' };
    let durationHours = 0;
     let durationMinutes=0;
-    console.log(r.duration);
     if(r.duration>60)
     {
          durationHours = Math.floor(r.duration/60);
@@ -163,7 +162,6 @@ function renderCards(routes, sortKey, limit = 3) {
     const pctLess = Math.round(((2.1 - r.carbonrate) / 2.1) * 100);
     let durationHours = 0;
     let durationMinutes=0;
-    console.log(r.duration);
     if(r.duration>60)
     {
          durationHours = Math.floor(r.duration/60);
@@ -350,7 +348,7 @@ document.getElementById('searchForm').addEventListener('submit', async function 
   } catch (err) {
     setLoading('');
     if (err.message.includes('Failed to fetch') || err.message.includes('NetworkError')) {
-      showError('Cannot reach the backend. Make sure the FastAPI server is running at http://localhost:8000');
+      showError(`Cannot reach the backend. Make sure the FastAPI server is running at ${API_BASE}`);
     } else {
       showError(`Error: ${err.message}`);
     }
