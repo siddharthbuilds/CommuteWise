@@ -1,3 +1,12 @@
+# Importance of each criterion in the overall rating (must sum to 1).
+RATING_WEIGHTS = {
+    "duration": 0.45,
+    "expenditure": 0.25,
+    "timedelay": 0.15,
+    "carbonrate": 0.15,
+}
+
+
 class Routes:
     @classmethod
     def from_dict(cls, route_dict):
@@ -15,16 +24,28 @@ class Routes:
         self.timedelay=0
 
 
-    def get_rating(self,max_values):
-        self.rating=0
-        current_values=[self.distance,self.duration,self.expenditure,self.timedelay,self.carbonrate]
-        rating_weights=[0.20,0.35,0.25,0.10,0.10]
-        i=0
-        while(i<5):
-            normalised_value=((1-(current_values[i]/max_values[i]))*100)
-            self.rating+=normalised_value*rating_weights[i]
-            i+=1
-        self.rating = round(self.rating / 10, 2)
+    def get_rating(self, min_values, max_values):
+        """Rate the route from 0 to 5 relative to the other candidate routes.
+
+        Each criterion is min-max normalised (best route = 100, worst = 0; a tie
+        counts as 100) and combined with RATING_WEIGHTS. Distance is not scored
+        separately because it is already reflected in duration, cost and carbon.
+        """
+        current_values = {
+            "duration": self.duration,
+            "expenditure": self.expenditure,
+            "timedelay": self.timedelay,
+            "carbonrate": self.carbonrate,
+        }
+        score = 0
+        for name, weight in RATING_WEIGHTS.items():
+            low, high = min_values[name], max_values[name]
+            if high == low:
+                normalised = 100
+            else:
+                normalised = (high - current_values[name]) / (high - low) * 100
+            score += normalised * weight
+        self.rating = round(score / 20, 2)
 
     def add_badge(self,str):
         self.badges.append(str)

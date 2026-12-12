@@ -4,16 +4,13 @@ from location import locate, get_matching_node
 from database.dijkstra import find_routes
 from routes.routes import Routes
 from routes.delay_model import predict_delay
-def get_max_values(all_routes):
-    max_distance = max(r.distance for r in all_routes)
-    max_duration = max(r.duration for r in all_routes)
-    max_expenditure = max(r.expenditure for r in all_routes)
-    max_timedelay = max(r.timedelay for r in all_routes)
-    max_carbonrate = max(r.carbonrate for r in all_routes)
+RATING_FIELDS = ("duration", "expenditure", "timedelay", "carbonrate")
 
-    max_values = [max_distance,max_duration,max_expenditure,max_timedelay,max_carbonrate]
-    for routes in all_routes:
-        routes.get_rating(max_values)
+def rate_routes(all_routes):
+    min_values = {f: min(getattr(r, f) for r in all_routes) for f in RATING_FIELDS}
+    max_values = {f: max(getattr(r, f) for r in all_routes) for f in RATING_FIELDS}
+    for route in all_routes:
+        route.get_rating(min_values, max_values)
 
 def get_min_values(all_routes):
     min_duration = min(r.duration for r in all_routes)
@@ -31,7 +28,7 @@ def get_badges(all_routes):
         if routes.duration==min_values[1]:
             routes.add_badge("Fastest")
         if routes.carbonrate==min_values[2]:
-            routes.add_badge("Safest")
+            routes.add_badge("Greenest")
     return sorted_all_routes
 
 
@@ -93,7 +90,7 @@ def get_all_routes(source,destination,date,time):
         route.distance = round(route.distance,2)
         route.expenditure = round(route.expenditure,2)
         route.carbonrate = round(route.carbonrate,2)
-    get_max_values(route_objects)
+    rate_routes(route_objects)
     sorted_routes= get_badges(route_objects)
     final_routes=get_final_data(sorted_routes)
     return final_routes

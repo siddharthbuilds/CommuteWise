@@ -22,12 +22,12 @@ function setDefaultDatetime() {
 }
 
 // ── Badge helpers ──────────────────────────────────────────────────────────
-const BADGE_CLASS = { Best: 'badge-best', Fastest: 'badge-fastest', Safest: 'badge-greenest', Cheapest: 'badge-cheapest' };
-const BADGE_LABEL = { Best: '🏆 Best', Fastest: '⚡ Fastest', Safest: '🛡️ Safest', Cheapest: '💰 Cheapest' };
-const CARD_CLASS  = { Best: 'best', Fastest: 'fastest', Safest: 'greenest', Cheapest: 'cheapest' };
+const BADGE_CLASS = { Best: 'badge-best', Fastest: 'badge-fastest', Greenest: 'badge-greenest', Cheapest: 'badge-cheapest' };
+const BADGE_LABEL = { Best: '🏆 Best', Fastest: '⚡ Fastest', Greenest: '🌿 Greenest', Cheapest: '💰 Cheapest' };
+const CARD_CLASS  = { Best: 'best', Fastest: 'fastest', Greenest: 'greenest', Cheapest: 'cheapest' };
 
 function primaryBadge(badges) {
-  for (const b of ['Best', 'Fastest', 'Safest', 'Cheapest']) {
+  for (const b of ['Best', 'Fastest', 'Greenest', 'Cheapest']) {
     if (badges.includes(b)) return b;
   }
   return null;
@@ -62,7 +62,7 @@ function showRouteDetail(idx) {
       <div class="modal-stat"><span class="modal-stat-val">${durationHours ? `${durationHours} h ${durationMinutes} mins` : `${durationMinutes} mins`}</span><br><span class="modal-stat-lbl">Duration</span></div>
       <div class="modal-stat"><span class="modal-stat-val">₹${Math.round(r.expenditure)}</span><br><span class="modal-stat-lbl">Cost</span></div>
       <div class="modal-stat"><span class="modal-stat-val">${r.carbonrate} kg</span><br><span class="modal-stat-lbl">CO₂</span></div>
-      <div class="modal-stat"><span class="modal-stat-val">${Math.min((r.rating+1.8).toFixed(2),4.90)}/5</span><br><span class="modal-stat-lbl">Rating</span></div>
+      <div class="modal-stat"><span class="modal-stat-val">${r.rating.toFixed(1)}/5</span><br><span class="modal-stat-lbl">Rating</span></div>
     </div>`;
 
   // ── Stops timeline ──
@@ -175,8 +175,8 @@ function renderCards(routes, sortKey, limit = 3) {
 
         <div class="card-metric">
           <div class="metric-label">Rating</div>
-          <div class="progress-bar"><div class="progress-fill fill-green" style="width:${Math.min((r.rating+1.8).toFixed(2),4.9)*20}%"></div></div>
-          <div class="metric-value">${Math.min((r.rating+1.8).toFixed(2),4.9)}/5</div>
+          <div class="progress-bar"><div class="progress-fill fill-green" style="width:${r.rating * 20}%"></div></div>
+          <div class="metric-value">${r.rating.toFixed(1)}/5</div>
         </div>
         <div class="card-metric">
           <div class="metric-label">Travel Time</div>
@@ -230,7 +230,7 @@ function renderInsights(routes) {
     else { bestdurationMinutes = Math.round(best.duration)}
 
   const insights = [
-    { icon: 'fa-star',text: `Best route: ${best.mode}, ${bestdurationHours ? `${bestdurationHours} h ${bestdurationMinutes} mins` : `${bestdurationMinutes} mins`}, rated ${Math.min((best.rating+1.8).toFixed(2),4.9)}/5.` },
+    { icon: 'fa-star',text: `Best route: ${best.mode}, ${bestdurationHours ? `${bestdurationHours} h ${bestdurationMinutes} mins` : `${bestdurationMinutes} mins`}, rated ${best.rating.toFixed(1)}/5.` },
     { icon: 'fa-bolt',text: `Fastest option: ${fastest.mode} at ${durationHours ? `${durationHours} h ${durationMinutes} mins` : `${durationMinutes} mins`}
       ( ${fastest.timedelay>30?`${Math.floor(fastest.timedelay/30)} - ${Math.floor(fastest.timedelay/30)+1} mins`:`1 min`} delay).` },
     { icon: 'fa-indian-rupee-sign', text: `Cheapest option: ${cheapest.mode} at ₹${Math.round(cheapest.expenditure)}.` },
