@@ -1,37 +1,35 @@
 # Python
-
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
+.venv/
 venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Environment variables
 .env
+.env.*
 
-# FastAPI
-
+# Logs
 *.log
 
-# React
-
+# Node
 node_modules/
 dist/
 
-# VS Code
-
+# Editors
 .vscode/
+.idea/
+tempCodeRunnerFile.py
 
 # OS files
-
 .DS_Store
 Thumbs.db
 
-# ML
-
+# ML (the trained model backend/routes/random_reg_model.pkl is intentionally tracked)
 *.h5
 *.pt
 *.pth
-
-# Environment variables
-
-.env.local
-.env.production
