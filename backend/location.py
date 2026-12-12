@@ -2,14 +2,31 @@ from pathlib import Path
 DATABASE_DIR = Path(__file__).resolve().parent / "database"
 
 from geopy.exc import GeopyError
+from geopy.extra.rate_limiter import RateLimiter
 from geopy.geocoders import Nominatim
+from geopy.point import Point
 import json
+import threading
 
 with open(DATABASE_DIR / "all_coords.json", "r") as f:
     all_coords = json.load(f)
 
-# Initialize Nominatim API (user_agent is required)
-geolocator = Nominatim(user_agent="my_location")
+# Nominatim's usage policy requires an identifying user agent.
+geolocator = Nominatim(user_agent="CommuteWise/1.0 (Chennai transit route planner)")
+
+# Restrict free-text geocoding to the Chennai metropolitan area so that e.g.
+# "Anna Nagar" cannot resolve to a place in another city.
+CHENNAI_VIEWBOX = [Point(12.60, 79.80), Point(13.35, 80.45)]  # south-west, north-east
+
+# Nominatim allows at most 1 request per second.
+_geocode = RateLimiter(
+    geolocator.geocode,
+    min_delay_seconds=1.0,
+    swallow_exceptions=False,
+)
+
+_geocode_cache = {}  # normalised query -> [lat, lon] or None
+_geocode_lock = threading.Lock()
 COORD_LOOKUP = {
     place.lower(): coords
     for place, coords in all_coords.items()
@@ -55,14 +72,28 @@ def locate(place):
             if query in key or key in query:
                 return coords
 
-    # Geocoder fallback
-    try:
-        location = geolocator.geocode(place, timeout=5)
-    except GeopyError:
-        return None
+    return _geocode_place(place, query)
 
-    if location:
-        return [location.latitude, location.longitude]
 
-    return None
+def _geocode_place(place, query):
+    """Geocode free text within Chennai; successful and empty results are cached."""
+    with _geocode_lock:
+        if query in _geocode_cache:
+            return _geocode_cache[query]
+
+        try:
+            location = _geocode(
+                place,
+                timeout=5,
+                viewbox=CHENNAI_VIEWBOX,
+                bounded=True,
+                country_codes="in",
+            )
+        except GeopyError:
+            # Temporary failure: do not cache, so the next request can retry.
+            return None
+
+        result = [location.latitude, location.longitude] if location else None
+        _geocode_cache[query] = result
+        return result
    
