@@ -1,3 +1,6 @@
+from pathlib import Path
+DATABASE_DIR = Path(__file__).resolve().parent
+
 from database.coords_bus import chennai_bus_stops_coords
 from database.coords_metro import metro_coords
 from database.coords_rail import chennai_stations_coords
@@ -17,5 +20,5 @@ for stop, data in chennai_bus_stops_coords.items():
         data["latitude"],
         data["longitude"]
     )
-with open("./database/all_coords.json", "w") as f:
+with open(DATABASE_DIR / "all_coords.json", "w") as f:
     json.dump(all_coords, f, indent=4)

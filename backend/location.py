@@ -1,7 +1,10 @@
+from pathlib import Path
+DATABASE_DIR = Path(__file__).resolve().parent / "database"
+
 from geopy.geocoders import Nominatim
 import json
 
-with open("./database/all_coords.json", "r") as f:
+with open(DATABASE_DIR / "all_coords.json", "r") as f:
     all_coords = json.load(f)
 
 # Initialize Nominatim API (user_agent is required)

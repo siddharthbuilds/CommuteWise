@@ -1,6 +1,9 @@
+from pathlib import Path
+DATABASE_DIR = Path(__file__).resolve().parent
+
 import pandas as pd
 from collections import defaultdict
-df_bus=pd.read_csv("./database/route_detail (1).csv")
+df_bus=pd.read_csv(DATABASE_DIR / "route_detail (1).csv")
 route = "1"
 bus_graph = defaultdict(set)
 df_bus["stop_id"] = df_bus["stop_id"].astype(int)

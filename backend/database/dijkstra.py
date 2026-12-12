@@ -1,3 +1,6 @@
+from pathlib import Path
+DATABASE_DIR = Path(__file__).resolve().parent
+
 import json
 import heapq
 from math import radians, sin, cos, sqrt, atan2
@@ -5,7 +8,7 @@ from database.graph_finder import graph
 from database.node_finder import node_mode
 import copy
 
-with open("./database/all_coords.json", "r") as f:
+with open(DATABASE_DIR / "all_coords.json", "r") as f:
     all_coords = json.load(f)
 
 def haversine(lat1, lon1, lat2, lon2):

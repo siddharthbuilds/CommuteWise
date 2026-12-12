@@ -1,6 +1,9 @@
+from pathlib import Path
+DATABASE_DIR = Path(__file__).resolve().parent
+
 import pandas as pd
 df_rail = pd.read_csv(
-    "./database/Sub_Urban_Rail_Chennai_as_on_20_June_2019.csv",
+    DATABASE_DIR / "Sub_Urban_Rail_Chennai_as_on_20_June_2019.csv",
     encoding="latin1"
 )
 df_rail["Station"] = (
