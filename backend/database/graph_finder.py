@@ -1,7 +1,7 @@
 from database.data_cleaning_metro import df
 from database.data_cleaning_electric_train import df_rail
 from collections import defaultdict
-from database.data_cleaning_bus import bus_graph,df_bus
+from database.data_cleaning_bus import bus_graph
 graph = defaultdict(set)
 for corridor, group in df.groupby("Corridor Name"):
     stations = group["Station Name"].tolist()

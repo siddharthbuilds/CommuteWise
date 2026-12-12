@@ -5,7 +5,6 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 from pydantic import BaseModel, Field, field_validator
-from routes.routes import Routes
 from routes.route_functions import get_all_routes
 from errors import RouteError
 

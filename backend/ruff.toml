@@ -1,0 +1,7 @@
+# Start with correctness checks only (syntax errors and pyflakes: unused
+# imports/variables, undefined names). Stricter rules can be enabled gradually.
+target-version = "py313"
+extend-exclude = [".venv"]
+
+[lint]
+select = ["E9", "F"]
