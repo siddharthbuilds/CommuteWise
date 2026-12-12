@@ -1,9 +1,10 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 from pydantic import BaseModel
 from routes.routes import Routes
 from routes.route_functions import get_all_routes
+from errors import RouteError
 
 app = FastAPI(title='CommuteWise')
 app.add_middleware(
@@ -26,7 +27,10 @@ def home():
 
 @app.post('/api/routes')
 def routes(data:RouteRequest):
-    final_routes = get_all_routes(data.source,data.destination,data.date,data.time)
+    try:
+        final_routes = get_all_routes(data.source,data.destination,data.date,data.time)
+    except RouteError as err:
+        raise HTTPException(status_code=err.status_code, detail=err.message)
     return {"routes": final_routes}
 
 if __name__ == "__main__":

@@ -292,6 +292,12 @@ def find_routes(
     dest_node=None
 ):
 
+    # A matched stop that is not part of the transit graph cannot be routed from.
+    if source_node not in weighted_graph:
+        source_node = None
+    if dest_node not in weighted_graph:
+        dest_node = None
+
     if source_node:
         source_candidates = [source_node]
     else:

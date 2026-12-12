@@ -7,7 +7,11 @@ async function fetchRoutes(source, destination, date, time) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ source, destination, date, time })
   });
-  if (!res.ok) throw new Error(`Server error: ${res.status}`);
+  if (!res.ok) {
+    let detail = '';
+    try { detail = (await res.json()).detail; } catch { /* non-JSON error body */ }
+    throw new Error(typeof detail === 'string' && detail ? detail : `Server error: ${res.status}`);
+  }
   return res.json();  // { routes: [...] }
 }
 

@@ -1,3 +1,5 @@
+from datetime import datetime
+from errors import InvalidInputError, LocationNotFoundError, NoRouteFoundError
 from location import locate, get_matching_node
 from database.dijkstra import find_routes
 from routes.routes import Routes
@@ -51,12 +53,36 @@ def get_final_data(sorted_all_routes):
         final_routes.append(route_dict)
     return final_routes
 
+def validate_datetime(date, time):
+    try:
+        datetime.strptime(f"{date} {time}", "%Y-%m-%d %H:%M")
+    except ValueError:
+        raise InvalidInputError(
+            "Invalid date or time. Use date as YYYY-MM-DD and time as HH:MM."
+        )
+
 def get_all_routes(source,destination,date,time):
-    [source_lat,source_lon] = locate(source)
-    [dest_lat,dest_lon] = locate(destination)
+    source = (source or "").strip()
+    destination = (destination or "").strip()
+    if not source or not destination:
+        raise InvalidInputError("Both source and destination are required.")
+    validate_datetime(date, time)
+
+    source_coords = locate(source)
+    if source_coords is None:
+        raise LocationNotFoundError(f"Could not find the location '{source}'.")
+    dest_coords = locate(destination)
+    if dest_coords is None:
+        raise LocationNotFoundError(f"Could not find the location '{destination}'.")
+    [source_lat,source_lon] = source_coords
+    [dest_lat,dest_lon] = dest_coords
     source_node = get_matching_node(source)
     dest_node = get_matching_node(destination)
     all_routes=find_routes(source_lat,source_lon,dest_lat,dest_lon,source_node,dest_node)
+    if not all_routes:
+        raise NoRouteFoundError(
+            f"No route found between '{source}' and '{destination}'."
+        )
     route_objects = [Routes.from_dict(route)for route in all_routes]
     stddelay=predict_delay(date,time)
     for route in route_objects:
