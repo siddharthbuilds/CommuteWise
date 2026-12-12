@@ -6,7 +6,6 @@ import heapq
 from math import radians, sin, cos, sqrt, atan2, floor
 from database.graph_finder import graph
 from database.node_finder import node_mode
-import copy
 
 with open(DATABASE_DIR / "all_coords.json", "r") as f:
     all_coords = json.load(f)
@@ -121,7 +120,7 @@ def add_transfer_edges(weighted_graph, all_coords, node_mode, radius_km=0.25):
     print("Transfer edges:", transfer_count)
     return weighted_graph
 
-def dijkstra(graph, source, destination):
+def dijkstra(graph, source, destination, penalties=None):
     distances = {node: float("inf") for node in graph}
     parent = {}
     distances[source] = 0
@@ -134,9 +133,12 @@ def dijkstra(graph, source, destination):
             break
         for edge in graph[current_node]:
             neighbour = edge["to"]
-            weight = edge["cost"]
+            cost = edge["cost"]
+            if penalties:
+                cost *= penalties.get((current_node, neighbour), 1.0)
+            weight = cost
             if edge["mode"] == "walk":
-                weight = max(edge["cost"], 0.05) * 3
+                weight = max(cost, 0.05) * 3
             new_dist = current_dist + weight
             if new_dist < distances[neighbour]:
                 distances[neighbour] = new_dist
@@ -287,22 +289,29 @@ def summarise_route(segments, distance, score):
     }
 
 def get_candidate_routes(weighted_graph, source, destination, k=10):
-    graph_copy = copy.deepcopy(weighted_graph)
+    """Find up to k alternative routes by penalising edges used by earlier ones.
+
+    The shared graph is never modified: penalties live in a per-call dict, so no
+    copy of the graph is needed.
+    """
+    penalties = {}
     routes = []
     for _ in range(k):
-        result = dijkstra(graph_copy, source, destination)
+        result = dijkstra(weighted_graph, source, destination, penalties)
         if result is None:
             break
         segments, distance = result
-        routes.append((copy.deepcopy(segments), distance))
+        routes.append((segments, distance))
         path_nodes = route_nodes(segments)
-        for i in range(len(path_nodes) - 1):
-            a, b = path_nodes[i], path_nodes[i + 1]
-            for edge in graph_copy[a]:
-                if edge["to"] == b:
-                    edge["cost"] *= 1.5
-  
+        for a, b in zip(path_nodes, path_nodes[1:]):
+            penalties[(a, b)] = penalties.get((a, b), 1.0) * 1.5
+
     return routes
+
+# Search effort per request: nearby start/end stops tried, and alternatives per pair.
+CANDIDATE_STOPS = 3
+ROUTES_PER_PAIR = 4
+MAX_RESULTS = 10
 
 def find_routes(
     source_lat,
@@ -326,7 +335,7 @@ def find_routes(
             source_lat,
             source_lon,
             routable_coords,
-            k=5,
+            k=CANDIDATE_STOPS,
             index=routable_index
         )
 
@@ -337,7 +346,7 @@ def find_routes(
             dest_lat,
             dest_lon,
             routable_coords,
-            k=5,
+            k=CANDIDATE_STOPS,
             index=routable_index
         )
 
@@ -350,7 +359,7 @@ def find_routes(
                 weighted_graph,
                 src,
                 dst,
-                k=5
+                k=ROUTES_PER_PAIR
             )
 
             for segments, distance in routes:
@@ -382,7 +391,21 @@ def find_routes(
         key=lambda x: x["score"]
     )
 
-    return all_routes[:10]
+    # The same journey can be reached from several start/end stop pairs; keep
+    # only the best-scored copy of each distinct path.
+    unique_routes = []
+    seen = set()
+    for route in all_routes:
+        signature = (
+            tuple(route["stops"]),
+            tuple(seg["mode"] for seg in route["segments"]),
+        )
+        if signature in seen:
+            continue
+        seen.add(signature)
+        unique_routes.append(route)
+
+    return unique_routes[:MAX_RESULTS]
 
 weighted_graph = build_weighted_graph(graph, all_coords, node_mode)
 weighted_graph = add_transfer_edges(weighted_graph, all_coords, node_mode)
