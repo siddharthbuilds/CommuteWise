@@ -3,7 +3,7 @@ DATABASE_DIR = Path(__file__).resolve().parent
 
 import json
 import heapq
-from math import radians, sin, cos, sqrt, atan2
+from math import radians, sin, cos, sqrt, atan2, floor
 from database.graph_finder import graph
 from database.node_finder import node_mode
 import copy
@@ -24,42 +24,60 @@ def haversine(lat1, lon1, lat2, lon2):
     c = 2 * atan2(sqrt(a), sqrt(1 - a))
     return R * c
 
+class GridIndex:
+    """Uniform lat/lon grid for fast "stops within X km" queries."""
+
+    KM_PER_DEGREE = 111.0
+
+    def __init__(self, coords, cell_degrees=0.005):
+        self.coords = coords
+        self.cell = cell_degrees
+        self.cells = {}
+        for node, (lat, lon) in coords.items():
+            self.cells.setdefault(self._key(lat, lon), []).append(node)
+
+    def _key(self, lat, lon):
+        return (floor(lat / self.cell), floor(lon / self.cell))
+
+    def within(self, lat, lon, radius_km):
+        """Return [(distance_km, node)] for stops within radius_km of the point."""
+        dlat = radius_km / self.KM_PER_DEGREE
+        dlon = radius_km / (self.KM_PER_DEGREE * max(cos(radians(lat)), 0.01))
+        min_i, min_j = self._key(lat - dlat, lon - dlon)
+        max_i, max_j = self._key(lat + dlat, lon + dlon)
+        found = []
+        for i in range(min_i, max_i + 1):
+            for j in range(min_j, max_j + 1):
+                for node in self.cells.get((i, j), ()):
+                    nlat, nlon = self.coords[node]
+                    d = haversine(lat, lon, nlat, nlon)
+                    if d <= radius_km:
+                        found.append((d, node))
+        return found
+
+
 def nearest_nodes(
     lat,
     lon,
     all_coords,
     k=5,
-    max_radius=1.5
+    max_radius=1.5,
+    index=None
 ):
-    distances = []
+    if index is not None:
+        nearby = sorted(index.within(lat, lon, max_radius))
+        if nearby:
+            return [node for _, node in nearby[:k]]
 
-    for node, (nlat, nlon) in all_coords.items():
-
-        d = haversine(
-            lat,
-            lon,
-            nlat,
-            nlon
-        )
-
-        distances.append((d, node))
-
-    distances.sort()
-
-    nearby = [
-        node
-        for d, node in distances
-        if d <= max_radius
-    ]
-
+    # Nothing within max_radius (or no index): scan everything for the closest.
+    distances = sorted(
+        (haversine(lat, lon, nlat, nlon), node)
+        for node, (nlat, nlon) in all_coords.items()
+    )
+    nearby = [node for d, node in distances if d <= max_radius]
     if nearby:
         return nearby[:k]
-
-    # fallback
-    return [
-        node
-        for _, node in distances[:k]
-    ]
+    return [node for _, node in distances[:k]]
 
 
 def build_weighted_graph(graph, all_coords, node_mode):
@@ -80,23 +98,26 @@ def build_weighted_graph(graph, all_coords, node_mode):
     return weighted_graph
 
 def add_transfer_edges(weighted_graph, all_coords, node_mode, radius_km=0.25):
+    """Connect nearby stops of different modes with walking edges."""
     nodes = list(weighted_graph.keys())
+    position = {node: i for i, node in enumerate(nodes)}
+    index = GridIndex({node: all_coords[node] for node in nodes})
     transfer_count = 0
-    for i in range(len(nodes)):
-        node_a = nodes[i]
+    for node_a in nodes:
         lat1, lon1 = all_coords[node_a]
-        for j in range(i + 1, len(nodes)):
-            node_b = nodes[j]
-            mode_a = node_mode.get(node_a)
-            mode_b = node_mode.get(node_b)
-            if mode_a == mode_b:
+        mode_a = node_mode.get(node_a)
+        # Each pair is handled once, from the node that comes first in `nodes`.
+        neighbours = sorted(
+            (position[node_b], distance, node_b)
+            for distance, node_b in index.within(lat1, lon1, radius_km)
+            if position[node_b] > position[node_a]
+        )
+        for _, distance, node_b in neighbours:
+            if mode_a == node_mode.get(node_b):
                 continue
-            lat2, lon2 = all_coords[node_b]
-            distance = haversine(lat1, lon1, lat2, lon2)
-            if distance <= radius_km:
-                weighted_graph[node_a].append({"to": node_b, "distance": distance, "cost": distance, "mode": "walk"})
-                weighted_graph[node_b].append({"to": node_a, "distance": distance, "cost": distance, "mode": "walk"})
-                transfer_count += 1
+            weighted_graph[node_a].append({"to": node_b, "distance": distance, "cost": distance, "mode": "walk"})
+            weighted_graph[node_b].append({"to": node_a, "distance": distance, "cost": distance, "mode": "walk"})
+            transfer_count += 1
     print("Transfer edges:", transfer_count)
     return weighted_graph
 
@@ -305,7 +326,8 @@ def find_routes(
             source_lat,
             source_lon,
             routable_coords,
-            k=5
+            k=5,
+            index=routable_index
         )
 
     if dest_node:
@@ -315,7 +337,8 @@ def find_routes(
             dest_lat,
             dest_lon,
             routable_coords,
-            k=5
+            k=5,
+            index=routable_index
         )
 
     all_routes = []
@@ -370,3 +393,4 @@ weighted_graph = add_transfer_edges(weighted_graph, all_coords, node_mode)
 
 # Only stops that are part of the transit graph can start or end a route.
 routable_coords = {node: all_coords[node] for node in weighted_graph}
+routable_index = GridIndex(routable_coords)
