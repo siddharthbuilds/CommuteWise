@@ -7,6 +7,20 @@ RATING_WEIGHTS = {
 }
 
 
+# The delay model predicts the average delay, in seconds, of a typical ~20 km
+# bus trip. Other modes are scaled relative to buses. These factors are
+# engineering assumptions (rail and metro run on dedicated tracks, so they are
+# less affected by traffic and weather); replace them if mode-specific delay
+# data becomes available.
+DELAY_REFERENCE_KM = 20
+MODE_DELAY_FACTORS = {
+    "bus": 1.0,
+    "rail": 0.5,
+    "metro": 0.3,
+    "walk": 0.0,
+}
+
+
 class Routes:
     @classmethod
     def from_dict(cls, route_dict):
@@ -21,7 +35,21 @@ class Routes:
         )
 
     def get_timedelay(self):
-        self.timedelay=0
+        self.timedelay = 0
+
+    def apply_delay(self, base_delay_seconds):
+        """Set the expected delay (seconds) from the model's bus-trip prediction.
+
+        Delay accumulates per segment in proportion to its distance and the
+        mode's delay factor. Negative predictions (running early) are ignored.
+        """
+        base = max(base_delay_seconds, 0.0)
+        self.timedelay = sum(
+            base
+            * MODE_DELAY_FACTORS.get(segment["mode"], 1.0)
+            * (segment["distance"] / DELAY_REFERENCE_KM)
+            for segment in self.segments
+        )
 
 
     def get_rating(self, min_values, max_values):

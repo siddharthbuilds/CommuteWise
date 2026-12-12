@@ -83,7 +83,7 @@ def get_all_routes(source,destination,date,time):
     route_objects = [Routes.from_dict(route)for route in all_routes]
     stddelay=predict_delay(date,time)
     for route in route_objects:
-        route.timedelay=stddelay*(route.distance/20)
+        route.apply_delay(stddelay)
         route.duration+=(route.timedelay/60)
         route.timedelay = round(route.timedelay,2)
         route.duration = round(route.duration,2)

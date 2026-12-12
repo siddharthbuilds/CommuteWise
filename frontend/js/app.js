@@ -21,6 +21,12 @@ function setDefaultDatetime() {
             .slice(0, 16);
 }
 
+// ── Delay formatting (backend sends seconds) ───────────────────────────────
+function formatDelay(seconds) {
+  const mins = Math.round(seconds / 60);
+  return mins < 1 ? '< 1 min' : `${mins} min${mins === 1 ? '' : 's'}`;
+}
+
 // ── Badge helpers ──────────────────────────────────────────────────────────
 const BADGE_CLASS = { Best: 'badge-best', Fastest: 'badge-fastest', Greenest: 'badge-greenest', Cheapest: 'badge-cheapest' };
 const BADGE_LABEL = { Best: '🏆 Best', Fastest: '⚡ Fastest', Greenest: '🌿 Greenest', Cheapest: '💰 Cheapest' };
@@ -195,7 +201,7 @@ function renderCards(routes, sortKey, limit = 3) {
         </div>
 
         <div class="card-score">Distance: <span>${r.distance} km</span> · Delay: <span>
-        ${r.timedelay>30?`${Math.floor(r.timedelay/30)} - ${Math.floor(r.timedelay/30)+1} mins`:`1 min`} 
+        ${formatDelay(r.timedelay)} 
           
         </span>
         </div>
@@ -232,7 +238,7 @@ function renderInsights(routes) {
   const insights = [
     { icon: 'fa-star',text: `Best route: ${best.mode}, ${bestdurationHours ? `${bestdurationHours} h ${bestdurationMinutes} mins` : `${bestdurationMinutes} mins`}, rated ${best.rating.toFixed(1)}/5.` },
     { icon: 'fa-bolt',text: `Fastest option: ${fastest.mode} at ${durationHours ? `${durationHours} h ${durationMinutes} mins` : `${durationMinutes} mins`}
-      ( ${fastest.timedelay>30?`${Math.floor(fastest.timedelay/30)} - ${Math.floor(fastest.timedelay/30)+1} mins`:`1 min`} delay).` },
+      ( ${formatDelay(fastest.timedelay)} delay).` },
     { icon: 'fa-indian-rupee-sign', text: `Cheapest option: ${cheapest.mode} at ₹${Math.round(cheapest.expenditure)}.` },
     { icon: 'fa-leaf',        text: `Best route emits ${best.carbonrate} kg CO₂ — ${pctLess > 0 ? pctLess + '% less than driving' : 'comparable to driving'}.` },
   ];
