@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import joblib
+import pandas as pd
 import requests
 
 logger = logging.getLogger(__name__)
@@ -105,7 +106,9 @@ def build_features(date, time):
 
 
 def predict_delay(date, time):
-    features = build_features(date, time)
+    features = pd.DataFrame(
+        build_features(date, time), columns=list(model.feature_names_in_)
+    )
     prediction = model.predict(features)
     return float(prediction[0])
 

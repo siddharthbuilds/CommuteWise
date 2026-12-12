@@ -1,481 +1,209 @@
-# CommuteWise 
+# CommuteWise
 
-## Smart Public Transit Route Recommendation System for Chennai
+**Multi-modal public transit route recommendations for Chennai.**
 
-CommuteWise is an intelligent public transportation route recommendation system designed to help commuters navigate Chennai's transit network efficiently. The system integrates Chennai Metro, Suburban Rail, and Bus networks into a unified graph-based model and recommends optimal routes based on multiple user preferences.
+CommuteWise combines the Chennai Metro, Suburban Rail and MTC bus networks into one graph and recommends routes ranked by travel time, fare, expected delay and carbon emissions.
 
-Unlike traditional route planners that focus solely on shortest travel time, CommuteWise evaluates routes using travel duration, fare cost, reliability, and environmental impact to provide more meaningful recommendations.
+[![CI](https://github.com/siddharthbuilds/CommuteWise/actions/workflows/ci.yml/badge.svg)](https://github.com/siddharthbuilds/CommuteWise/actions/workflows/ci.yml)
 
-To improve real-world usability, the system incorporates a Machine Learning model that predicts transit delays using live weather conditions.
-
----
-
-## Key Features
-
-### Multi-Modal Transit Routing
-
-* Chennai Metro Network
-* Chennai Suburban Rail Network
-* MTC Bus Network
-
-### Intelligent Route Recommendations
-
-Users can choose routes based on:
-
-*  Best Overall
-*  Fastest
-*  Cheapest
-*  Greenest
-
-### Real-Time Delay Estimation
-
-* Live weather data from Open-Meteo
-* Delay prediction using Random Forest Regression
-
-### Geospatial Processing
-
-* Address geocoding using Nominatim
-* Nearest transit stop detection
-* Coordinate-based route planning
-
-### Route Scoring Engine
-
-Each generated route is evaluated using:
-
-* Travel Time
-* Fare Cost
-* Predicted Delay
-* Carbon Emissions
+> [!WARNING]
+> The delay prediction is **experimental**. See [Delay model: limitations](#delay-model-limitations) before relying on it.
 
 ---
 
-# System Architecture
+## Features
+
+- **Multi-modal routing** across Metro, Suburban Rail and Bus, with walking transfers between nearby stops of different modes (within 250 m).
+- **Alternative routes**: several candidate journeys per request, de-duplicated and ranked.
+- **Badges**: *Best*, *Fastest*, *Cheapest* and *Greenest*.
+- **Weather-aware delay estimate** using Open-Meteo weather for the chosen date and hour, scaled per transport mode.
+- **Place lookup** by stop name, falling back to Nominatim geocoding restricted to the Chennai area.
+
+## Architecture
 
 ```text
-User
- │
- ▼
-Frontend (HTML/CSS/JavaScript)
- │
- ▼
-POST /api/routes
- │
- ▼
-FastAPI Backend
- │
- ├── Geocoding (Nominatim)
- ├── Weather API (Open-Meteo)
- ├── Delay Prediction (Random Forest)
- └── Route Computation (Dijkstra)
-            │
-            ▼
-      Route Scoring
-            │
-            ▼
-      Ranked Results
-            │
-            ▼
-         Frontend
+Browser (HTML / CSS / JS)
+   │  POST /api/routes
+   ▼
+FastAPI backend (backend/main.py)
+   ├── Input validation (Pydantic)
+   ├── location.py        stop-name match, else Nominatim (cached, 1 req/s, Chennai-only)
+   ├── delay_model.py     Open-Meteo weather → Random Forest → base delay
+   ├── database/dijkstra.py   weighted graph, transfer edges, k alternative routes
+   └── route_functions.py     delay per mode, rating, badges
 ```
 
----
+| Component | Details |
+|---|---|
+| Graph | ~1,450 stops; transit edges from route data plus walking edges between different-mode stops within 250 m (grid spatial index). |
+| Alternatives | Dijkstra is re-run with penalties on edges already used, for 3 nearby start stops × 3 nearby end stops × 4 alternatives, then de-duplicated. |
+| Duration | Per-mode speeds: metro 35, rail 40, bus 18, walking 4 km/h, plus expected delay. |
+| Fare | Distance-based approximation per mode plus a transfer charge. It is not the official fare table. |
+| Carbon | Metro 30, rail 40, bus 80 g CO₂ per km; walking 0. |
+| Rating | 0–5, relative to the other routes found: duration 45 %, cost 25 %, delay 15 %, carbon 15 % (see `RATING_WEIGHTS`). |
 
-# Technology Stack
+## Getting started
 
-## Backend
+Requires **Python 3.13** (the pinned `scikit-learn==1.8.0` has no wheels for newer versions yet).
 
-* Python 3
-* FastAPI
-* Geopy
-* Scikit-Learn
-* Pickle
-* Open-Meteo API
+```bash
+git clone https://github.com/siddharthbuilds/CommuteWise.git
+cd CommuteWise
 
-## Algorithms
-
-* Dijkstra's Algorithm
-* Graph-Based Routing
-* Route Ranking System
-
-## Machine Learning
-
-* Random Forest Regressor
-* Weather-Based Delay Prediction
-
-## Frontend
-
-* HTML5
-* CSS3
-* Vanilla JavaScript
-
-## Data Sources
-
-* Chennai Metro Rail Data
-* Chennai Suburban Rail Data
-* Chennai Bus Route Data
-* Open-Meteo Weather API
-
----
-
-# Project Structure
-
-```text
-CommuteWise/
-│
-├── README.md
-├── random_reg_model.pkl
-│
-├── backend/
-│   │
-│   ├── main.py
-│   ├── location.py
-│   ├── testing.py
-│   │
-│   ├── routes/
-│   │   ├── route_functions.py
-│   │   ├── routes.py
-│   │   ├── delay_model.py
-│   │   └── random_reg_model.pkl
-│   │
-│   └── database/
-│       ├── dijkstra.py
-│       ├── graph_finder.py
-│       ├── node_finder.py
-│       ├── master_dict.py
-│       │
-│       ├── all_coords.json
-│       ├── bus_coords.json
-│       ├── metro_coords.json
-│       ├── rail_coords.json
-│       │
-│       └── Transit datasets and preprocessing scripts
-│
-├── frontend/
-│   │
-│   ├── index.html
-│   ├── about.html
-│   │
-│   ├── css/
-│   │   └── style.css
-│   │
-│   ├── js/
-│   │   ├── app.js
-│   │   └── data.js
-│   │
-│   └── assets/
-│       ├── logo.svg
-│       └── hero-illustration.svg
-│
-└── ml-models/
-    ├── Public Delay Dataset/
-    └── Trial Dataset/
+python3.13 -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r backend/requirements-dev.txt
 ```
 
----
+### Run the backend
 
-# How It Works
-
-## Step 1: User Input
-
-The commuter enters a source and destination location through the web interface.
-
----
-
-## Step 2: Geocoding
-
-The entered locations are converted into geographic coordinates using Nominatim.
-
-```python
-Source Address → Latitude/Longitude
-Destination Address → Latitude/Longitude
+```bash
+cd backend
+uvicorn main:app --reload            # http://127.0.0.1:8000  (docs at /docs)
 ```
 
----
+### Run the frontend
 
-## Step 3: Stop Identification
-
-The system identifies the nearest transit nodes from the transit network using coordinate matching.
-
----
-
-## Step 4: Weather Retrieval
-
-Current weather conditions are fetched from Open-Meteo.
-
-Collected parameters may include:
-
-* Temperature
-* Humidity
-* Rainfall
-* Wind Speed
-
----
-
-## Step 5: Delay Prediction
-
-Weather features are passed into a trained Random Forest model.
-
-```text
-Weather Data
-      │
-      ▼
-Random Forest Model
-      │
-      ▼
-Predicted Transit Delay
+```bash
+cd frontend
+python -m http.server 5500           # http://localhost:5500
 ```
 
----
+### Configuration
 
-## Step 6: Route Computation
+| Setting | Where | Default |
+|---|---|---|
+| Allowed frontend origins | env var `CORS_ORIGINS` (comma-separated) on the backend | `localhost` / `127.0.0.1` on ports 3000, 5500, 8080 |
+| Backend URL | `window.COMMUTEWISE_API_URL` in `frontend/js/config.js` | `http://localhost:8000` |
 
-The transit network is represented as a weighted graph.
+If you serve the frontend on another port, start the backend with that origin, e.g. `CORS_ORIGINS=http://localhost:9000 uvicorn main:app`.
 
-### Graph Representation
+## API
 
-* Nodes → Transit Stops
-* Edges → Connections Between Stops
-* Weights → Travel Cost Metrics
+### `GET /api/home`
 
-Dijkstra's Algorithm computes the shortest path between the source and destination nodes.
+Health check. Returns `{"message": "Backend API works!!"}`.
 
----
+### `POST /api/routes`
 
-## Step 7: Route Scoring
-
-Every generated route is evaluated using:
-
-```text
-Score =
-Travel Time
-+ Fare Cost
-+ Delay Penalty
-+ Carbon Impact
-```
-
-The scoring system allows multiple route preferences.
-
----
-
-## Step 8: Recommendation Generation
-
-Routes are ranked and categorized into:
-
-* Best Overall
-* Fastest
-* Cheapest
-* Greenest
-
-The results are returned to the frontend and displayed to the user.
-
----
-
-# Algorithm Details
-
-## Dijkstra's Algorithm
-
-CommuteWise uses Dijkstra's Algorithm to compute the optimal path across Chennai's transit network.
-
-### Complexity
-
-```text
-Time Complexity:
-O((V + E) log V)
-
-Where:
-
-V = Number of Stops
-E = Number of Connections
-```
-
-### Network Scale
-
-```text
-Approximate Transit Stops : 1400+
-Transit Modes            : 3
-```
-
----
-
-# Machine Learning Model
-
-## Random Forest Regressor
-
-The delay prediction module uses a Random Forest Regression model trained on transportation and weather-related datasets.
-
-### Input Features
-
-* Temperature
-* Humidity
-* Rainfall
-* Wind Speed
-* Other Weather Attributes
-
-### Output
-
-```text
-Predicted Delay (minutes)
-```
-
-### Model File
-
-```text
-random_reg_model.pkl
-```
-
----
-
-# API Documentation
-
-## Generate Routes
-
-### Endpoint
-
-```http
-POST /api/routes
-```
-
-### Request
+Request:
 
 ```json
 {
   "source": "Tambaram",
   "destination": "Chennai Central",
   "date": "2026-06-16",
-  "time":"09:00"
+  "time": "09:00"
 }
 ```
 
-### Response
+| Field | Rules |
+|---|---|
+| `source`, `destination` | non-blank, up to 200 characters; a stop name or a free-text address |
+| `date` | real date, `YYYY-MM-DD` |
+| `time` | 24-hour `HH:MM` |
+
+Response (`200`), abridged:
 
 ```json
-{ "routes": 
-      [ 
-        {   "mode": "Metro + Bus", 
-            "distance": 21.34, 
-            "duration": 58.42, 
-            "expenditure": 46.75, 
-            "timedelay": 6.42, 
-            "carbonrate": 0.94, 
-            "rating": 8.76, 
-            "badges": [ "Best", "Fastest" ], 
-            "stops": [ "GUINDY", "ALANDUR", "TAMBARAM" ], 
-            "segments": 
-            [ 
-                  { 
-                        "from": "GUINDY", 
-                        "to": "ALANDUR",
-                        "mode": "metro", 
-                        "distance": 2.15 
-                  }, 
-                  { 
-                        "from": "ALANDUR", 
-                        "to": "TAMBARAM", 
-                        "mode": "bus", 
-                        "distance": 19.19 
-                  } 
-            ] 
-        } 
-      ]  
+{
+  "routes": [
+    {
+      "mode": "Metro",
+      "distance": 21.34,
+      "duration": 19.04,
+      "expenditure": 44.92,
+      "timedelay": 2.26,
+      "carbonrate": 0.64,
+      "rating": 4.41,
+      "badges": ["Best", "Fastest", "Greenest"],
+      "stops": ["GUINDY", "ALANDUR", "..."],
+      "segments": [
+        { "from": "GUINDY", "to": "ALANDUR", "mode": "metro", "distance": 2.15 }
+      ]
+    }
+  ]
 }
 ```
 
----
+Units: `distance` km, `duration` minutes (includes delay), `expenditure` ₹, `timedelay` **seconds**, `carbonrate` kg CO₂, `rating` 0–5.
 
-# Installation
+Errors: `422` invalid request body; `400` bad input; `404` unknown location or no route found. Error bodies are `{"detail": "<message>"}`.
 
-## Clone Repository
-
-```bash
-git clone https://github.com/<your-username>/CommuteWise.git
-cd CommuteWise
-```
-
-## Create Virtual Environment
-
-### Windows
-
-```bash
-python -m venv venv
-venv\Scripts\activate
-```
-
-### Linux / macOS
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-## Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
----
-
-# Running the Application
-
-## Start Backend
-
-Navigate to the backend directory:
+## Tests and linting
 
 ```bash
 cd backend
+pytest              # 46 tests: routing, scoring, delay model, API
+ruff check .
 ```
 
-Run FastAPI:
+CI (`.github/workflows/ci.yml`) runs both on every push to `main` and on pull requests.
+
+## Delay model
+
+`ml-models/train_delay_model.py` retrains the Random Forest reproducibly (fixed seed, same preprocessing as the backend):
 
 ```bash
-uvicorn main:app --reload
+python ml-models/train_delay_model.py             # writes ml-models/artifacts/ (git-ignored)
+python ml-models/train_delay_model.py --install   # also replaces backend/routes/random_reg_model.pkl
 ```
 
-Backend URL:
+It prints and saves metrics for two evaluations: a random row split (what the original scripts reported) and a split that holds out whole days.
+
+### Delay model: limitations
+
+- **Not trained on Chennai.** The training data (`ml-models/Trail Dataset/`) is average bus delay per trip group (in seconds) from the **MIO bus system in Cali, Colombia**, 31 Jul – 5 Sep 2025, joined with Cali's daily weather. Chennai's conditions differ.
+- **Very little weather variety.** There are only 36 distinct days, and weather is constant within a day. The model trains on daily means but is asked for hourly values.
+- **No measurable skill.** Metrics from the training script:
+
+  | Evaluation | MAE (s) | R² | "Always predict the mean" MAE (s) |
+  |---|---|---|---|
+  | Random row split | 165.3 | 0.03 | 166.0 |
+  | Held-out days | 173.3 | −0.00 | 171.9 |
+
+  The model is no better than a constant guess. In practice the estimated delay mostly reflects average behaviour, scaled by mode and distance.
+- Per-mode delay factors (bus 1.0, rail 0.5, metro 0.3, walking 0) are **assumptions**, not fitted values.
+
+Treat `timedelay` as indicative only until a model is trained on real Chennai delay data.
+
+## Project structure
 
 ```text
-http://127.0.0.1:8000
+CommuteWise/
+├── .github/workflows/ci.yml
+├── backend/
+│   ├── main.py                   FastAPI app, CORS, request validation
+│   ├── errors.py                 errors mapped to HTTP status codes
+│   ├── location.py               stop lookup + cached Chennai geocoding
+│   ├── routes/
+│   │   ├── route_functions.py    orchestration, delay, rating, badges
+│   │   ├── routes.py             Route model, rating weights, delay factors
+│   │   ├── delay_model.py        weather lookup + model prediction
+│   │   └── random_reg_model.pkl  trained model (scikit-learn 1.8.0)
+│   ├── database/                 transit data, cleaning scripts, graph, dijkstra.py
+│   ├── tests/
+│   ├── requirements.txt / requirements-dev.txt
+│   └── ruff.toml, pytest.ini
+├── frontend/                     static site (index, features, about)
+└── ml-models/
+    ├── train_delay_model.py      reproducible training + metrics
+    ├── Trail Dataset/            data used by the backend model
+    └── Public Delay Dataset/     earlier experiment (not used by the backend)
 ```
 
----
+## Known limitations and ideas
 
-## Start Frontend
+- Fares, speeds and emission factors are approximations, not official figures.
+- No timetables or service frequencies: waiting time and transfer time are not modelled.
+- Some stop names in the bus data do not line up with the coordinate list (for example `VADANEMILI`); such stops are skipped for routing.
+- The `Public Delay Dataset` scripts and `Trail Dataset` experiment scripts are exploratory and not part of the app.
+- Ideas: show routes on a map, place autocomplete, GTFS / real-time data, Chennai delay data collection, Dockerfile.
 
-Open:
+## Data sources
 
-```text
-frontend/index.html
-```
+Chennai Metro Rail Limited station data, Chennai Suburban Rail data (as on 20 June 2019), MTC bus route data, [Open-Meteo](https://open-meteo.com/) weather, [Nominatim](https://nominatim.org/) / OpenStreetMap geocoding, and the MIO delay dataset for model training. Check each source's licence before redistributing.
 
-Or serve locally:
+## License
 
-```bash
-python -m http.server 5500
-```
-
-Then visit:
-
-```text
-http://localhost:5500
-```
-
----
-
-# Future Enhancements
-
-* GTFS Real-Time Integration
-* Live Vehicle Tracking
-* Crowding Prediction
-* Route Caching
-* A* Pathfinding Optimization
-* Mobile Application
-* User Profiles and Saved Routes
-* Dynamic Fare Prediction
-
----
-
-
-
-# License
-
-This project is intended for educational and research purposes.
+For educational and research purposes.
